@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Life of Cash</title>
+  <meta name="description" content="Personal cash flow modeler for medical professionals and military service members">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/responsive.css">
+
+  <style>
+    /* Chart container sizing */
+    .chart-container {
+      position: relative;
+      height: 280px;
+      width: 100%;
+    }
+    .chart-container-sm {
+      position: relative;
+      height: 200px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <button class="sidebar-toggle" aria-label="Toggle menu">&#9776;</button>
+  <div class="sidebar-overlay"></div>
+
+  <div class="app">
+    <!-- Sidebar Navigation -->
+    <nav class="sidebar">
+      <div class="sidebar-brand">
+        <h1>Life of Cash</h1>
+        <div class="subtitle">Financial Modeler</div>
+      </div>
+      <div class="sidebar-nav">
+        <a href="#dashboard">
+          <span class="nav-icon">&#x1F4CA;</span> Dashboard
+        </a>
+        <a href="#career">
+          <span class="nav-icon">&#x1F3EB;</span> Career
+        </a>
+        <a href="#income">
+          <span class="nav-icon">&#x1F4B0;</span> Income
+        </a>
+        <a href="#expenses">
+          <span class="nav-icon">&#x1F4CB;</span> Expenses
+        </a>
+        <a href="#accounts">
+          <span class="nav-icon">&#x1F3E6;</span> Accounts
+        </a>
+        <a href="#debts">
+          <span class="nav-icon">&#x1F4B3;</span> Debts & Loans
+        </a>
+        <a href="#events">
+          <span class="nav-icon">&#x1F4C5;</span> Events
+        </a>
+        <a href="#scenarios">
+          <span class="nav-icon">&#x1F914;</span> Scenarios
+        </a>
+        <a href="#settings">
+          <span class="nav-icon">&#x2699;</span> Settings
+        </a>
+      </div>
+      <div class="sidebar-footer">
+        All data stored locally in your browser.
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+      <!-- Dashboard -->
+      <div class="panel" id="panel-dashboard">
+        <div class="panel-header">
+          <h2>Dashboard</h2>
+          <p>Your financial projection at a glance</p>
+        </div>
+
+        <div class="dashboard-kpis grid-4 mb-4">
+          <!-- KPIs rendered by JS -->
+        </div>
+
+        <div class="dashboard-charts grid-2 mb-4">
+          <div class="card">
+            <div class="card-header"><h3>Net Worth Over Time</h3></div>
+            <div class="chart-container">
+              <canvas id="chart-networth"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Monthly Cash Flow</h3></div>
+            <div class="chart-container">
+              <canvas id="chart-cashflow"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Debt vs Savings</h3></div>
+            <div class="chart-container">
+              <canvas id="chart-debt"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Expense Breakdown</h3></div>
+            <div class="chart-container">
+              <canvas id="chart-expenses-breakdown"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Annual Summary</h3></div>
+          <div class="table-wrap">
+            <table class="dashboard-table">
+              <thead>
+                <tr>
+                  <th>Year</th>
+                  <th class="num">Gross Income</th>
+                  <th class="num">Taxes</th>
+                  <th class="num">Expenses</th>
+                  <th class="num">Debt Payments</th>
+                  <th class="num">Net Cash Flow</th>
+                  <th class="num">Net Worth</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Career -->
+      <div class="panel" id="panel-career">
+        <div class="panel-header">
+          <h2>Career Timeline</h2>
+          <p>Define your career phases to model income changes over time</p>
+        </div>
+        <div class="career-content"></div>
+      </div>
+
+      <!-- Income -->
+      <div class="panel" id="panel-income">
+        <div class="panel-header">
+          <h2>Income Streams</h2>
+          <p>Salary, military pay, moonlighting, and other income sources</p>
+        </div>
+        <div class="income-content"></div>
+      </div>
+
+      <!-- Expenses -->
+      <div class="panel" id="panel-expenses">
+        <div class="panel-header">
+          <h2>Expenses</h2>
+          <p>Recurring expenses organized by category</p>
+        </div>
+        <div class="expenses-content"></div>
+      </div>
+
+      <!-- Accounts -->
+      <div class="panel" id="panel-accounts">
+        <div class="panel-header">
+          <h2>Accounts</h2>
+          <p>Bank accounts, savings, and investment accounts</p>
+        </div>
+        <div class="accounts-content"></div>
+      </div>
+
+      <!-- Debts -->
+      <div class="panel" id="panel-debts">
+        <div class="panel-header">
+          <h2>Debts & Loans</h2>
+          <p>Credit cards, student loans, and other debts with payoff strategies</p>
+        </div>
+        <div class="debts-content"></div>
+      </div>
+
+      <!-- Events -->
+      <div class="panel" id="panel-events">
+        <div class="panel-header">
+          <h2>One-Time Events</h2>
+          <p>Bonuses, large purchases, windfalls, and other one-time cash events</p>
+        </div>
+        <div class="events-content"></div>
+      </div>
+
+      <!-- Scenarios -->
+      <div class="panel" id="panel-scenarios">
+        <div class="panel-header">
+          <h2>Scenarios</h2>
+          <p>Compare "what if" scenarios side by side</p>
+        </div>
+        <div class="scenarios-content"></div>
+      </div>
+
+      <!-- Settings -->
+      <div class="panel" id="panel-settings">
+        <div class="panel-header">
+          <h2>Settings</h2>
+          <p>Simulation parameters, appearance, and data management</p>
+        </div>
+        <div class="settings-content"></div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- App Script (ES Module) -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
