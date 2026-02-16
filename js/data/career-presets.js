@@ -215,6 +215,8 @@ export const ACCOUNT_ICONS = {
   ira_traditional: '\u{1F4CA}',
   ira_roth: '\u{1F4CA}',
   '401k': '\u{1F4BC}',
+  '403b': '\u{1F4BC}',
+  hsa: '\u{1FA7A}',
   '529': '\u{1F393}',
   custom: '\u{1F4B3}',
 };

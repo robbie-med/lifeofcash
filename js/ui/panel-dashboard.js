@@ -1,8 +1,9 @@
 // Dashboard panel - KPIs and summary charts
 import { getState } from '../state.js';
 import { simulate, computeKPIs } from '../engine/simulator.js';
+import { calcFIMetrics } from '../engine/retirement.js';
 import { renderLineChart, renderBarChart, renderDoughnutChart } from './charts.js';
-import { formatCurrency, formatMonthLabel } from './forms.js';
+import { formatCurrency, formatMonthLabel, formatPercent } from './forms.js';
 
 let lastTimeline = null;
 
@@ -19,10 +20,37 @@ export function renderDashboard() {
   lastTimeline = timeline;
   const kpis = computeKPIs(timeline, state);
 
+  // Calculate FI metrics
+  const fiTarget = state.settings.fiTargetAnnualSpending || 0;
+  const expectedReturn = state.settings.expectedInvestmentReturn || 0.07;
+  const avgMonthlyInvestment = timeline.length > 0
+    ? timeline.reduce((sum, s) => {
+        let investContrib = 0;
+        for (const acct of state.accounts) {
+          if (['brokerage', 'tsp_traditional', 'tsp_roth', 'ira_traditional', 'ira_roth', '401k', '403b', 'hsa'].includes(acct.type)) {
+            investContrib += acct.monthlyContribution || 0;
+          }
+        }
+        return sum + investContrib;
+      }, 0) / timeline.length
+    : 0;
+  const fi = calcFIMetrics(fiTarget, kpis.endingInvestableAssets, avgMonthlyInvestment, expectedReturn);
+
   // Render KPIs
   const kpiSection = container.querySelector('.dashboard-kpis');
   if (kpiSection) {
     const hasDebt = state.debts.length > 0;
+
+    // Savings rate color
+    let srClass = 'kpi-neutral';
+    let srLabel = '';
+    if (kpis.avgSavingsRate >= 0.20) { srClass = 'kpi-positive'; srLabel = 'Excellent'; }
+    else if (kpis.avgSavingsRate >= 0.10) { srClass = 'kpi-warning'; srLabel = 'Good'; }
+    else if (kpis.avgSavingsRate > 0) { srClass = 'kpi-negative'; srLabel = 'Low'; }
+
+    kpiSection.className = 'dashboard-kpis grid-3 mb-4';
+    if (fiTarget > 0) kpiSection.className = 'dashboard-kpis grid-3 mb-4';
+
     kpiSection.innerHTML = `
       <div class="kpi-card">
         <div class="kpi-label">Net Worth (Now)</div>
@@ -44,6 +72,21 @@ export function renderDashboard() {
         </div>
         ${hasDebt && kpis.monthsToDebtFree ? `<div class="kpi-sub">${kpis.monthsToDebtFree} months</div>` : ''}
       </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Avg Savings Rate</div>
+        <div class="kpi-value ${srClass}">${formatPercent(kpis.avgSavingsRate)}</div>
+        <div class="kpi-sub">${srLabel}${kpis.avgSavingsRate < 0.20 ? ' (target: 20%+)' : ''}</div>
+      </div>
+      ${fiTarget > 0 ? `
+      <div class="kpi-card">
+        <div class="kpi-label">FI Progress</div>
+        <div class="kpi-value ${fi.fiPercent >= 1 ? 'kpi-positive' : fi.fiPercent >= 0.5 ? 'kpi-warning' : 'kpi-neutral'}">${formatPercent(fi.fiPercent)}</div>
+        <div class="kpi-sub">
+          ${formatCurrency(kpis.endingInvestableAssets)} / ${formatCurrency(fi.fiNumber)}
+          ${fi.projectedFIMonths != null ? ` &middot; ~${Math.ceil(fi.projectedFIMonths / 12)}yr to FI` : ''}
+        </div>
+      </div>
+      ` : ''}
     `;
   }
 
@@ -63,9 +106,6 @@ export function renderDashboard() {
     return;
   }
 
-  // Sample labels (show every Nth month for readability)
-  const step = Math.max(1, Math.floor(timeline.length / 24));
-  const labels = timeline.map((s, i) => i % step === 0 ? formatMonthLabel(s.month) : '');
   const allLabels = timeline.map(s => formatMonthLabel(s.month));
 
   // Net Worth chart
@@ -115,7 +155,6 @@ export function renderDashboard() {
   // Expense breakdown doughnut (from first month with expenses)
   const firstWithExpenses = timeline.find(s => s.expenseBreakdown.length > 0);
   if (firstWithExpenses) {
-    // Aggregate by category
     const catTotals = {};
     for (const e of firstWithExpenses.expenseBreakdown) {
       const cat = e.category || 'other';
@@ -132,7 +171,7 @@ export function renderDashboard() {
     }
   }
 
-  // Render monthly table summary (last 3 months + yearly summaries)
+  // Render summary table with enhanced tax breakdown
   renderSummaryTable(container, timeline);
 }
 
@@ -145,25 +184,47 @@ function renderSummaryTable(container, timeline) {
   for (const snap of timeline) {
     const year = snap.month.slice(0, 4);
     if (!yearly[year]) {
-      yearly[year] = { income: 0, expenses: 0, taxes: 0, debtPayments: 0, netCashFlow: 0, endNetWorth: 0 };
+      yearly[year] = {
+        income: 0, expenses: 0, taxes: 0, debtPayments: 0,
+        netCashFlow: 0, endNetWorth: 0,
+        federalTax: 0, ficaTax: 0, seTax: 0, stateTax: 0,
+        savingsRateSum: 0, savingsRateCount: 0,
+      };
     }
     yearly[year].income += snap.grossIncome;
     yearly[year].expenses += snap.totalExpenses;
     yearly[year].taxes += snap.taxes;
+    yearly[year].federalTax += snap.federalTax || 0;
+    yearly[year].ficaTax += snap.ficaTax || 0;
+    yearly[year].seTax += snap.seTax || 0;
+    yearly[year].stateTax += snap.stateTax || 0;
     yearly[year].debtPayments += snap.debtPayments;
     yearly[year].netCashFlow += snap.netCashFlow;
     yearly[year].endNetWorth = snap.netWorth;
+    if (snap.grossIncome > 0) {
+      yearly[year].savingsRateSum += snap.savingsRate;
+      yearly[year].savingsRateCount++;
+    }
   }
 
-  tableBody.innerHTML = Object.entries(yearly).map(([year, data]) => `
+  tableBody.innerHTML = Object.entries(yearly).map(([year, data]) => {
+    const avgSR = data.savingsRateCount > 0 ? data.savingsRateSum / data.savingsRateCount : 0;
+    const srClass = avgSR >= 0.20 ? 'positive' : avgSR >= 0.10 ? '' : 'negative';
+    const taxDetail = [];
+    if (data.federalTax > 0) taxDetail.push(`Fed: ${formatCurrency(data.federalTax)}`);
+    if (data.ficaTax > 0) taxDetail.push(`FICA: ${formatCurrency(data.ficaTax)}`);
+    if (data.seTax > 0) taxDetail.push(`SE: ${formatCurrency(data.seTax)}`);
+    if (data.stateTax > 0) taxDetail.push(`State: ${formatCurrency(data.stateTax)}`);
+    return `
     <tr>
       <td>${year}</td>
       <td class="num">${formatCurrency(data.income)}</td>
-      <td class="num">${formatCurrency(data.taxes)}</td>
+      <td class="num" title="${taxDetail.join(' | ')}">${formatCurrency(data.taxes)}</td>
       <td class="num">${formatCurrency(data.expenses)}</td>
       <td class="num">${formatCurrency(data.debtPayments)}</td>
       <td class="num ${data.netCashFlow >= 0 ? 'positive' : 'negative'}">${formatCurrency(data.netCashFlow)}</td>
+      <td class="num ${srClass}">${formatPercent(avgSR)}</td>
       <td class="num ${data.endNetWorth >= 0 ? 'positive' : 'negative'}">${formatCurrency(data.endNetWorth)}</td>
     </tr>
-  `).join('');
+  `;}).join('');
 }

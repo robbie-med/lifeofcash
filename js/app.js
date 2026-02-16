@@ -8,6 +8,7 @@ import { renderExpenses } from './ui/panel-expenses.js';
 import { renderAccounts } from './ui/panel-accounts.js';
 import { renderDebts } from './ui/panel-debts.js';
 import { renderCareer } from './ui/panel-career.js';
+import { renderHousehold } from './ui/panel-household.js';
 import { renderEvents } from './ui/panel-events.js';
 import { renderScenarios } from './ui/panel-scenarios.js';
 import { renderSettings, applyTheme } from './ui/panel-settings.js';
@@ -68,6 +69,7 @@ const panelRenderers = {
   expenses: renderExpenses,
   accounts: renderAccounts,
   debts: renderDebts,
+  household: renderHousehold,
   events: renderEvents,
   scenarios: renderScenarios,
   settings: renderSettings,

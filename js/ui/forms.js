@@ -169,6 +169,8 @@ export const ACCOUNT_TYPE_OPTIONS = [
   { value: 'ira_traditional', label: 'IRA (Traditional)' },
   { value: 'ira_roth', label: 'IRA (Roth)' },
   { value: '401k', label: '401(k)' },
+  { value: '403b', label: '403(b)' },
+  { value: 'hsa', label: 'HSA' },
   { value: 'custom', label: 'Other' },
 ];
 

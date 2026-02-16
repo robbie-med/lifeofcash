@@ -90,12 +90,15 @@ function renderIncomeCard(stream) {
   const militaryBadge = ['guard_drill', 'guard_annual_training', 'bah', 'bas', 'mdssp_stipend', 'special_pay'].includes(stream.type)
     ? '<span class="badge badge-military">MILITARY</span>'
     : '';
+  const seBadge = stream.is1099
+    ? '<span class="badge badge-warning">1099</span>'
+    : '';
 
   return `
     <div class="item-card">
       <div class="item-icon" style="background: var(--accent-light); color: var(--accent);">${icon}</div>
       <div class="item-body">
-        <div class="item-name">${esc(stream.name)} ${taxBadge} ${militaryBadge}</div>
+        <div class="item-name">${esc(stream.name)} ${taxBadge} ${militaryBadge} ${seBadge}</div>
         <div class="item-detail">
           ${formatCurrency(stream.amount)}${freqLabel}
           ${stream.annualRaise ? ` &middot; +${stream.annualRaise}%/yr` : ''}
@@ -133,10 +136,17 @@ function showIncomeModal(editId = null) {
     amount: '',
     frequency: 'monthly',
     isTaxable: true,
+    is1099: false,
     annualRaise: '',
     startDate: state.settings.startDate,
     endDate: '',
+    linkedPhaseId: '',
   };
+
+  const phaseOptions = [
+    { value: '', label: 'None (use date range)' },
+    ...(state.careerPhases || []).map(p => ({ value: p.id, label: p.label })),
+  ];
 
   const body = `
     ${formGroup('Name', textInput('name', defaults.name, 'e.g., Resident Salary'))}
@@ -152,8 +162,18 @@ function showIncomeModal(editId = null) {
       ${formGroup('Start Date', monthInput('startDate', defaults.startDate))}
       ${formGroup('End Date (optional)', monthInput('endDate', defaults.endDate))}
     </div>
-    ${formGroup('', toggleInput('isTaxable', defaults.isTaxable !== false, 'Taxable income'),
-      'Uncheck for tax-free income (BAH, BAS, etc.)')}
+    ${formGroup('Link to Career Phase', selectInput('linkedPhaseId', phaseOptions, defaults.linkedPhaseId || ''),
+      'If linked, income is active only during that career phase')}
+    <div class="form-row">
+      <div>
+        ${formGroup('', toggleInput('isTaxable', defaults.isTaxable !== false, 'Taxable income'),
+          'Uncheck for tax-free income (BAH, BAS, etc.)')}
+      </div>
+      <div>
+        ${formGroup('', toggleInput('is1099', defaults.is1099 === true, '1099 / Self-employed'),
+          'Check for moonlighting / independent contractor (adds SE tax)')}
+      </div>
+    </div>
   `;
 
   showModal({
@@ -177,9 +197,11 @@ function showIncomeModal(editId = null) {
             amount: values.amount || 0,
             frequency: values.frequency,
             isTaxable: values.isTaxable,
+            is1099: values.is1099 || false,
             annualRaise: values.annualRaise || 0,
             startDate: values.startDate || '',
             endDate: values.endDate || '',
+            linkedPhaseId: values.linkedPhaseId || null,
           };
           if (isEdit) {
             updateItem('incomeStreams', editId, data);

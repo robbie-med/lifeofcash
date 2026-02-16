@@ -1,8 +1,8 @@
 // Career timeline panel
 import { getState, addItem, updateItem, removeItem } from '../state.js';
 import { showModal, closeModal, confirm } from './modal.js';
-import { formGroup, textInput, selectInput, monthInput, getFormValues, esc } from './forms.js';
-import { CAREER_PRESETS } from '../data/career-presets.js';
+import { formGroup, textInput, selectInput, monthInput, getFormValues, formatCurrency, esc } from './forms.js';
+import { CAREER_PRESETS, SALARY_DEFAULTS } from '../data/career-presets.js';
 
 const PHASE_TYPES = [
   { value: 'medical_school', label: 'Medical School' },
@@ -209,9 +209,23 @@ function showPhaseModal(editId = null) {
 }
 
 function showPresetModal() {
+  const specialtyOptions = [
+    { value: 'attending_primary_care', label: 'Primary Care ($275k)' },
+    { value: 'attending_hospitalist', label: 'Hospitalist ($310k)' },
+    { value: 'attending_emergency', label: 'Emergency Medicine ($350k)' },
+    { value: 'attending_general_surgery', label: 'General Surgery ($400k)' },
+    { value: 'attending_anesthesiology', label: 'Anesthesiology ($420k)' },
+    { value: 'attending_radiology', label: 'Radiology ($450k)' },
+    { value: 'attending_dermatology', label: 'Dermatology ($450k)' },
+    { value: 'attending_cardiology', label: 'Cardiology ($500k)' },
+    { value: 'attending_orthopedics', label: 'Orthopedics ($550k)' },
+  ];
+
   const body = `
-    <p class="text-sm text-muted mb-3">Select a career template to auto-populate phases. This will replace existing phases.</p>
-    <div class="item-list">
+    <p class="text-sm text-muted mb-3">Select a career template. This will replace existing career phases and create linked income streams.</p>
+    ${formGroup('Attending Specialty', selectInput('specialty', specialtyOptions, 'attending_primary_care'),
+      'Sets the attending salary for auto-generated income streams')}
+    <div class="item-list mt-3">
       ${Object.entries(CAREER_PRESETS).map(([key, preset]) => `
         <div class="item-card" style="cursor: pointer;" data-preset="${key}">
           <div class="item-body">
@@ -239,10 +253,12 @@ function showPresetModal() {
           const preset = CAREER_PRESETS[key];
           if (!preset) return;
 
-          const ok = await confirm('Load Preset', `Load "${preset.name}"? This will replace your current career phases.`);
+          const ok = await confirm('Load Preset', `Load "${preset.name}"? This will replace your current career phases and create linked income streams.`);
           if (!ok) return;
 
-          // Build phases with dates starting from settings.startDate or now
+          const specialty = modal.querySelector('[name="specialty"]')?.value || 'attending_primary_care';
+          const attendingSalary = SALARY_DEFAULTS[specialty] || 275000;
+
           const state = getState();
           const start = state.settings.startDate || new Date().toISOString().slice(0, 7);
           let currentDate = start;
@@ -253,11 +269,18 @@ function showPresetModal() {
             removeItem('careerPhases', p.id);
           }
 
-          // Add new phases
+          // Remove phase-linked income streams
+          const linkedStreams = (state.incomeStreams || []).filter(s => s.linkedPhaseId);
+          for (const s of linkedStreams) {
+            removeItem('incomeStreams', s.id);
+          }
+
+          // Add new phases and linked income streams
           for (const phase of preset.phases) {
             const endDate = phase.durationMonths
               ? addMonthsToString(currentDate, phase.durationMonths)
               : '';
+
             addItem('careerPhases', {
               label: phase.label,
               type: phase.type,
@@ -267,6 +290,28 @@ function showPresetModal() {
               militaryComponent: phase.militaryComponent || '',
               pgyLevel: phase.pgyLevel || null,
             });
+
+            // Get the phase ID that was just created
+            const updatedState = getState();
+            const newPhase = updatedState.careerPhases[updatedState.careerPhases.length - 1];
+
+            // Auto-generate income stream for this phase
+            const income = getPhaseIncome(phase, attendingSalary);
+            if (income) {
+              addItem('incomeStreams', {
+                name: income.name,
+                type: income.type,
+                amount: income.amount,
+                frequency: income.frequency,
+                isTaxable: income.isTaxable,
+                is1099: false,
+                annualRaise: income.annualRaise || 0,
+                startDate: currentDate,
+                endDate,
+                linkedPhaseId: newPhase.id,
+              });
+            }
+
             if (phase.durationMonths) {
               currentDate = addMonthsToString(currentDate, phase.durationMonths);
             }
@@ -277,6 +322,61 @@ function showPresetModal() {
       });
     },
   });
+}
+
+/**
+ * Determine income stream parameters for a career phase.
+ */
+function getPhaseIncome(phase, attendingSalary) {
+  switch (phase.type) {
+    case 'medical_school':
+      // No salary unless MDSSP/HPSP (those are separate streams)
+      return null;
+    case 'residency': {
+      const pgy = phase.pgyLevel || 1;
+      const salaryKey = `residency_pgy${pgy}`;
+      const salary = SALARY_DEFAULTS[salaryKey] || 64000;
+      return {
+        name: `${phase.label} Salary`,
+        type: 'salary',
+        amount: Math.round(salary / 12),
+        frequency: 'monthly',
+        isTaxable: true,
+        annualRaise: 3, // PGY step increase ~$2-3k/yr
+      };
+    }
+    case 'fellowship': {
+      const salary = SALARY_DEFAULTS.fellowship || 80000;
+      return {
+        name: `${phase.label} Salary`,
+        type: 'salary',
+        amount: Math.round(salary / 12),
+        frequency: 'monthly',
+        isTaxable: true,
+        annualRaise: 3,
+      };
+    }
+    case 'attending':
+      return {
+        name: `${phase.label} Salary`,
+        type: 'salary',
+        amount: Math.round(attendingSalary / 12),
+        frequency: 'monthly',
+        isTaxable: true,
+        annualRaise: 3,
+      };
+    case 'military_active':
+      return {
+        name: `${phase.label} Base Pay`,
+        type: 'salary',
+        amount: Math.round(attendingSalary * 0.5 / 12), // rough estimate for military physician
+        frequency: 'monthly',
+        isTaxable: true,
+        annualRaise: 2.5,
+      };
+    default:
+      return null;
+  }
 }
 
 function addMonthsToString(dateStr, months) {

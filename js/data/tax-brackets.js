@@ -60,3 +60,12 @@ export const FICA = {
     head_of_household: 200000,
   },
 };
+
+// Self-Employment Tax (1099 income)
+export const SE_TAX = {
+  rate: 0.153,              // 15.3% (12.4% SS + 2.9% Medicare)
+  taxablePercent: 0.9235,   // SE tax applies to 92.35% of net SE income
+  socialSecurityRate: 0.124, // employer + employee SS
+  medicareRate: 0.029,       // employer + employee Medicare
+  additionalMedicareRate: 0.009, // above threshold (same as FICA)
+};

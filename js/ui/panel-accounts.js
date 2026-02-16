@@ -70,6 +70,7 @@ function renderAccountCard(account) {
           ${typeLabel}
           ${account.interestRate ? ` &middot; ${(account.interestRate * 100).toFixed(2)}% APY` : ''}
           ${account.monthlyContribution ? ` &middot; +${formatCurrency(account.monthlyContribution)}/mo auto` : ''}
+          ${account.employerMatch ? ` &middot; ${(account.employerMatch * 100).toFixed(0)}% match up to ${account.employerMatchLimit}%` : ''}
         </div>
       </div>
       <div class="item-amount" style="color: var(--text-primary);">${formatCurrency(account.balance)}</div>
@@ -93,6 +94,8 @@ function showAccountModal(editId = null) {
     interestRate: '',
     monthlyContribution: '',
     isDefault: state.accounts.length === 0,
+    employerMatch: '',
+    employerMatchLimit: '',
   };
 
   const body = `
@@ -103,9 +106,15 @@ function showAccountModal(editId = null) {
     </div>
     <div class="form-row">
       ${formGroup('Interest/Return Rate (% APY)', numberInput('interestRate', defaults.interestRate ? (defaults.interestRate * 100).toFixed(2) : '', '0', 'step="0.01"'),
-        'Annual percentage yield or expected return')}
+        'Leave blank for investment accounts to use global expected return')}
       ${formGroup('Monthly Auto-Contribution ($)', numberInput('monthlyContribution', defaults.monthlyContribution, '0', 'step="50"'),
-        'Auto-transfer from default account each month')}
+        'Auto-transfer from default account (enforces annual limits for retirement accounts)')}
+    </div>
+    <div class="form-row">
+      ${formGroup('Employer Match Rate', numberInput('employerMatch', defaults.employerMatch ? (defaults.employerMatch * 100).toFixed(0) : '', '0', 'step="10" min="0" max="200"'),
+        'Employer match as % (e.g., 100 = dollar-for-dollar, 50 = 50 cents per dollar)')}
+      ${formGroup('Match Up To (% of salary)', numberInput('employerMatchLimit', defaults.employerMatchLimit, '0', 'step="1" min="0" max="100"'),
+        'Employer matches contributions up to this % of your gross salary')}
     </div>
     ${formGroup('', toggleInput('isDefault', defaults.isDefault, 'Default account (receives income deposits)'),
       'Income minus expenses goes into this account')}
@@ -133,6 +142,8 @@ function showAccountModal(editId = null) {
             interestRate: values.interestRate ? values.interestRate / 100 : 0,
             monthlyContribution: values.monthlyContribution || 0,
             isDefault: values.isDefault,
+            employerMatch: values.employerMatch ? values.employerMatch / 100 : 0,
+            employerMatchLimit: values.employerMatchLimit || 0,
           };
 
           // If setting as default, unset others

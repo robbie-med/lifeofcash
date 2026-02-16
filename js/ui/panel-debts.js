@@ -118,6 +118,8 @@ function renderDebtCard(debt) {
           &middot; ${(debt.interestRate * 100).toFixed(1)}% APR
           ${debt.minimumPayment ? ` &middot; ${formatCurrency(debt.minimumPayment)} min/mo` : ''}
           ${debt.repaymentPlan && debt.repaymentPlan !== 'standard' ? ` &middot; <span class="badge badge-info">${debt.repaymentPlan.toUpperCase()}</span>` : ''}
+          ${debt.repaymentPlan === 'pslf' ? ` &middot; <span class="badge badge-success">${debt.pslfPayments || 0}/120 PSLF</span>` : ''}
+          ${debt.employerType ? ` &middot; ${debt.employerType}` : ''}
         </div>
       </div>
       <div style="text-align: right;">
@@ -144,7 +146,11 @@ function showDebtModal(editId = null) {
     interestRate: '',
     minimumPayment: '',
     repaymentPlan: '',
+    employerType: '',
     startDate: state.settings.startDate,
+    refinanceDate: '',
+    refinanceRate: '',
+    refinanceTerm: '',
   };
 
   const repaymentOptions = [
@@ -154,7 +160,17 @@ function showDebtModal(editId = null) {
     { value: 'idr_paye', label: 'PAYE' },
     { value: 'idr_ibr', label: 'IBR' },
     { value: 'idr_icr', label: 'ICR' },
-    { value: 'pslf', label: 'PSLF Track' },
+    { value: 'pslf', label: 'PSLF Track (IDR + qualifying employer)' },
+  ];
+
+  const employerTypeOptions = [
+    { value: '', label: 'N/A' },
+    { value: 'government', label: 'Government' },
+    { value: 'nonprofit', label: 'Nonprofit / 501(c)(3)' },
+    { value: 'military', label: 'Military' },
+    { value: 'va', label: 'VA / Federal' },
+    { value: 'public_hospital', label: 'Public Hospital' },
+    { value: 'private', label: 'Private (not qualifying)' },
   ];
 
   const body = `
@@ -166,12 +182,26 @@ function showDebtModal(editId = null) {
     <div class="form-row">
       ${formGroup('Interest Rate (% APR)', numberInput('interestRate', defaults.interestRate ? (defaults.interestRate * 100).toFixed(2) : '', '0', 'step="0.01"'))}
       ${formGroup('Min. Monthly Payment ($)', numberInput('minimumPayment', defaults.minimumPayment, '0', 'step="10"'),
-        'Leave 0 for auto-calculated (credit cards: 2% of balance)')}
+        'Leave 0 for auto-calculated (IDR plans calculate from income)')}
     </div>
     <div class="form-row">
       ${formGroup('Repayment Plan', selectInput('repaymentPlan', repaymentOptions, defaults.repaymentPlan),
-        'For student loans only')}
+        'For student loans — IDR plans auto-calculate payment from income')}
+      ${formGroup('Employer Type (for PSLF)', selectInput('employerType', employerTypeOptions, defaults.employerType),
+        'Required for PSLF qualifying payment tracking')}
+    </div>
+    <div class="form-row">
       ${formGroup('Start Date', monthInput('startDate', defaults.startDate))}
+      ${formGroup('PSLF Payments Made', numberInput('pslfPayments', defaults.pslfPayments || existing?.pslfPayments || 0, '0', 'step="1" min="0" max="120"'),
+        'Number of qualifying payments already made (0-120)')}
+    </div>
+    <div style="border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px;">
+      <div class="text-sm text-muted mb-3" style="font-weight: 600;">Refinance Options</div>
+      <div class="form-row">
+        ${formGroup('Refinance Date', monthInput('refinanceDate', defaults.refinanceDate),
+          'When to refinance (leave blank to skip)')}
+        ${formGroup('New Rate (% APR)', numberInput('refinanceRate', defaults.refinanceRate ? (defaults.refinanceRate * 100).toFixed(2) : '', '0', 'step="0.01"'))}
+      </div>
     </div>
   `;
 
@@ -197,8 +227,11 @@ function showDebtModal(editId = null) {
             interestRate: values.interestRate ? values.interestRate / 100 : 0,
             minimumPayment: values.minimumPayment || 0,
             repaymentPlan: values.repaymentPlan || '',
-            pslfPayments: existing?.pslfPayments || 0,
+            employerType: values.employerType || '',
+            pslfPayments: values.pslfPayments || 0,
             startDate: values.startDate || '',
+            refinanceDate: values.refinanceDate || '',
+            refinanceRate: values.refinanceRate ? values.refinanceRate / 100 : 0,
           };
           if (isEdit) {
             updateItem('debts', editId, data);

@@ -9,13 +9,19 @@ export function getDefaultState() {
   const startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   return {
-    version: '1.0.0',
+    version: '2.0.0',
     settings: {
       startDate,
       months: 120,
       inflationRate: 0.03,
       filingStatus: 'single',
       theme: 'dark',
+      // Phase 2 additions
+      householdSize: 1,
+      stateTaxRate: 0,          // flat effective state tax rate (0-0.133)
+      militaryLegalResidence: '',// state abbreviation for SCRA
+      fiTargetAnnualSpending: 0,// annual spending in retirement for FI calc
+      expectedInvestmentReturn: 0.07, // default 7% for investment accounts
     },
     careerPhases: [],
     incomeStreams: [],
